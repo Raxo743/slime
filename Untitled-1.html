@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Two Slimes with Collision</title>
+<style>
+    html, body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: white;
+    }
+    canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+    }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<script>
+// =======================
+// CANVAS SETUP
+// =======================
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+// =======================
+// LOAD IMAGES
+// =======================
+function loadImage(src) {
+    const img = new Image();
+    img.src = src;
+    return img;
+}
+
+const images = {
+    slime: { left: loadImage("slimeleft.png"), front: loadImage("slimefrount.png") },
+    red: { left: loadImage("redleft.png"), front: loadImage("redfrount.png") }
+};
+
+// =======================
+// PLAYERS
+// =======================
+const player1 = { x: 100, y:0, w:40, h:40, vx:0, vy:0, speed:0.8, maxSpeed:6, jumpForce:15, onGround:false, facing:"front", imgSet:images.slime };
+const player2 = { x: 300, y:0, w:40, h:40, vx:0, vy:0, speed:0.8, maxSpeed:6, jumpForce:15, onGround:false, facing:"front", imgSet:images.red };
+
+let gravity = 0.8;
+let groundY = canvas.height - 60;
+
+// =======================
+// INPUT
+// =======================
+const keys = { left1:false, right1:false, jump1:false, left2:false, right2:false, jump2:false };
+
+window.addEventListener("keydown", e => {
+    if(e.code === "KeyA") keys.left1 = true;
+    if(e.code === "KeyD") keys.right1 = true;
+    if(e.code === "KeyW" || e.code === "Space") keys.jump1 = true;
+
+    if(e.code === "ArrowLeft") keys.left2 = true;
+    if(e.code === "ArrowRight") keys.right2 = true;
+    if(e.code === "ArrowUp") keys.jump2 = true;
+
+    e.preventDefault();
+});
+
+window.addEventListener("keyup", e => {
+    if(e.code === "KeyA") keys.left1 = false;
+    if(e.code === "KeyD") keys.right1 = false;
+    if(e.code === "KeyW" || e.code === "Space") keys.jump1 = false;
+
+    if(e.code === "ArrowLeft") keys.left2 = false;
+    if(e.code === "ArrowRight") keys.right2 = false;
+    if(e.code === "ArrowUp") keys.jump2 = false;
+});
+
+// =======================
+// JUMP FUNCTION
+// =======================
+function tryJump(player, jumpKey) {
+    if(player.onGround && jumpKey) {
+        player.vy = -player.jumpForce;
+        player.onGround = false;
+    }
+}
+
+// =======================
+// PLAYER UPDATE
+// =======================
+function updatePlayer(player, leftKey, rightKey, jumpKey) {
+    if(leftKey) player.vx -= player.speed;
+    if(rightKey) player.vx += player.speed;
+
+    // Clamp
+    if(player.vx > player.maxSpeed) player.vx = player.maxSpeed;
+    if(player.vx < -player.maxSpeed) player.vx = -player.maxSpeed;
+
+    tryJump(player, jumpKey);
+
+    // Gravity
+    player.vy += gravity;
+
+    // Move
+    player.x += player.vx;
+    player.y += player.vy;
+
+    // Floor
+    if(player.y + player.h > groundY) {
+        player.y = groundY - player.h;
+        player.vy = 0;
+        player.onGround = true;
+    } else {
+        player.onGround = false;
+    }
+
+    // Friction
+    if(player.onGround) player.vx *= 0.8;
+    else player.vx *= 0.98;
+
+    // Screen limits
+    if(player.x < 0) player.x = 0;
+    if(player.x + player.w > canvas.width) player.x = canvas.width - player.w;
+
+    // Facing
+    if(player.vx < -0.5) player.facing = "left";
+    else if(player.vx > 0.5) player.facing = "right";
+    else player.facing = "front";
+}
+
+// =======================
+// SIMPLE PLAYER COLLISION
+// =======================
+function checkCollision(a, b) {
+    // AABB collision
+    if(a.x < b.x + b.w &&
+       a.x + a.w > b.x &&
+       a.y < b.y + b.h &&
+       a.y + a.h > b.y) {
+        // Collision detected, separate horizontally
+        if(a.x + a.w/2 < b.x + b.w/2) {
+            a.x = b.x - a.w; // move A left
+        } else {
+            a.x = b.x + b.w; // move A right
+        }
+        a.vx = 0; // stop horizontal movement
+    }
+}
+
+// =======================
+// RENDER PLAYER
+// =======================
+function renderPlayer(player) {
+    let img = player.imgSet.front;
+    if(player.facing === "left") img = player.imgSet.left;
+    if(player.facing === "right") img = player.imgSet.left; // flip
+
+    if(player.facing === "right") {
+        ctx.save();
+        ctx.scale(-1,1);
+        ctx.drawImage(img, -player.x - player.w, player.y, player.w, player.h);
+        ctx.restore();
+    } else {
+        ctx.drawImage(img, player.x, player.y, player.w, player.h);
+    }
+}
+
+// =======================
+// MAIN LOOP
+// =======================
+function loop() {
+    updatePlayer(player1, keys.left1, keys.right1, keys.jump1);
+    updatePlayer(player2, keys.left2, keys.right2, keys.jump2);
+
+    // Collision
+    checkCollision(player1, player2);
+    checkCollision(player2, player1);
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    renderPlayer(player1);
+    renderPlayer(player2);
+
+    requestAnimationFrame(loop);
+}
+loop();
+</script>
+
+</body>
+</html>
